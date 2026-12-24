@@ -7,14 +7,16 @@ import { Alert, Badge, PageHeader, buttonClass, type Tone } from "@/components/u
 import { isPlatformAdmin } from "@/lib/auth";
 import { roomAccess } from "@/lib/billing";
 import { supabaseServer } from "@/lib/supabase/server";
+import { topicParam } from "@/lib/topics";
 
 export const dynamic = "force-dynamic";
 
-export default async function HostIndex({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+export default async function HostIndex({ searchParams }: { searchParams: Promise<{ error?: string; topic?: string | string[] }> }) {
   const sb = await supabaseServer();
   const { data: auth } = await sb.auth.getUser();
   if (!auth.user) redirect("/login?next=/host");
-  const { error } = await searchParams;
+  const { error, topic: rawTopic } = await searchParams;
+  const topic = topicParam(rawTopic);
   const [{ data: rooms }, { data: memberships }, { data: orgs }, { data: openSessions }, platformAdmin] = await Promise.all([
     sb.from("rooms").select("id, org_id, slug, name, topics, plan, plan_status, complimentary, organisations(name)").order("name"),
     sb.from("org_members").select("org_id, role"),
@@ -56,7 +58,7 @@ export default async function HostIndex({ searchParams }: { searchParams: Promis
           <h2 className="text-base font-semibold text-ink">Set up your room</h2>
           <p className="mt-1 text-sm text-ink-muted">A room is where your sessions happen. Name it, say what it is about so people can find it, then add an event and share the invite link. Your first room is free.</p>
           <div className="mt-5">
-            <NewRoomForm orgs={creatorOrgs} autoOpen />
+            <NewRoomForm orgs={creatorOrgs} autoOpen initialTopics={topic ? [topic] : undefined} />
           </div>
         </div>
       ) : (

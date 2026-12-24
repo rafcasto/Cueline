@@ -89,7 +89,7 @@ export function PublicHeader() {
           <Logo />
         </Link>
         <nav className="hidden items-center gap-8 text-sm font-semibold text-ink-muted md:flex" aria-label="Primary">
-          <Link href="/explore" className="hover:text-ink">
+          <Link href="/explore?view=rooms" className="hover:text-ink">
             Explore rooms
           </Link>
           <Link href="/#how" className="hover:text-ink">
@@ -125,7 +125,7 @@ export function PublicFooter() {
             <p className="mt-3 max-w-xs text-sm text-cream/70">Join live conversations that matter.</p>
           </div>
           <nav className="grid grid-cols-2 gap-x-12 gap-y-2 text-sm text-cream/80 sm:grid-cols-3" aria-label="Footer">
-            <Link href="/explore" className="hover:text-cream hover:underline">
+            <Link href="/explore?view=rooms" className="hover:text-cream hover:underline">
               Explore rooms
             </Link>
             <Link href="/for-hosts" className="hover:text-cream hover:underline">

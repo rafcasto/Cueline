@@ -5,7 +5,7 @@ import { Button, ButtonLink, EmptyState, Input, cx } from "@/components/ui";
 import { listPublicEvents, listPublicRooms, listTopics } from "@/lib/explore";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Explore rooms · Tertulia" };
+export const metadata = { title: "Explore rooms", description: "Browse public rooms on Tertulia by topic, see who is live and what is coming up, and join from any browser." };
 
 type Params = { view?: string; q?: string; topic?: string };
 
@@ -40,7 +40,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
           <form action="/explore" method="get" className="mt-6 flex max-w-xl flex-col gap-2 sm:flex-row">
             {view !== "events" && <input type="hidden" name="view" value={view} />}
             {topic && <input type="hidden" name="topic" value={topic} />}
-            <Input name="q" defaultValue={q ?? ""} placeholder={view === "rooms" ? "Search topics like careers, AI, business…" : "Search events and rooms"} aria-label="Search" className="h-12 flex-1 text-base" />
+            <Input name="q" defaultValue={q ?? ""} placeholder={view === "rooms" ? "Search topics like careers, AI, business…" : "Search events and rooms"} aria-label="Search" className="h-12 text-base sm:flex-1" />
             <Button type="submit" size="lg">
               {view === "rooms" ? "Find a room" : "Search"}
             </Button>
