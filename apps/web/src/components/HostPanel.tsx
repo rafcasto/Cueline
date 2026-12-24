@@ -44,6 +44,8 @@ type Props = {
   registrations: Registration[];
   /** The room's plan in force: seats per event, whether reminders go out, and whether the room is locked. */
   access: RoomAccess;
+  /** People waiting to hear about the next listed event. */
+  alertCount: number;
 };
 
 type Tab = "live" | "event" | "insights" | "emails" | "recordings" | "waiting" | "settings";
@@ -56,7 +58,7 @@ type Tab = "live" | "event" | "insights" | "emails" | "recordings" | "waiting" |
  * with promote-to-stage, moderate Q&A, read the insights (registered against attended, and the
  * audience scored for intent and fit), edit the waiting room, and rename or delete the room.
  */
-export function HostPanel({ room: initialRoom, initialSession, recordings: initialRecordings, pastSessions: initialPast, userId, userEmail, platformAdmin, presentations: initialPresentations, activities: initialActivities, invites: initialInvites, registrations: initialRegistrations, access }: Props) {
+export function HostPanel({ room: initialRoom, initialSession, recordings: initialRecordings, pastSessions: initialPast, userId, userEmail, platformAdmin, presentations: initialPresentations, activities: initialActivities, invites: initialInvites, registrations: initialRegistrations, access, alertCount }: Props) {
   const { limits } = access;
   const [room, setRoom] = useState(initialRoom);
   const [invites, setInvites] = useState(initialInvites);
@@ -384,7 +386,7 @@ export function HostPanel({ room: initialRoom, initialSession, recordings: initi
         ) : tab === "settings" ? (
           <RoomSettings room={room} hasOpenSession={!!live} onSaved={setRoom} />
         ) : tab === "event" ? (
-          <InviteCard room={room} limits={limits} invites={invites} registrations={registrations} participants={state.participants} onInvitesChange={setInvites} onRegistrationsChange={setRegistrations} />
+          <InviteCard room={room} limits={limits} alertCount={alertCount} invites={invites} registrations={registrations} participants={state.participants} onInvitesChange={setInvites} onRegistrationsChange={setRegistrations} />
         ) : tab === "insights" ? (
           limits.insights ? (
             <InsightsPanel room={room} invites={invites} registrations={registrations} pastSessions={pastSessions} live={live} onAddFitScores={() => setTab("live")} />

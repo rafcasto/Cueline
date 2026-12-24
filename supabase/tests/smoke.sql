@@ -313,3 +313,24 @@ select 'session_engagement adds up the signals' as check,
 select 'fit points from the picked answer, out of the best possible' as check, fit_points = 8 and fit_max = 10 as pass
   from public.session_engagement where session_id = '33333333-3333-3333-3333-333333333333' and user_id = '22222222-2222-2222-2222-222222222222';
 reset role;
+
+-- Event alerts: one row per address per room, and no API role can read or write them.
+set role service_role;
+insert into public.event_alerts(org_id, room_id, email) values ('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000002', 'ada@example.com');
+insert into public.event_alerts(org_id, room_id, email) values ('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000002', 'ada@example.com')
+  on conflict (room_id, email) do update set status = 'pending';
+select 'one event alert per address per room' as check, count(*) = 1 as pass from public.event_alerts;
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+do $$ begin
+  perform * from public.event_alerts;
+  raise exception 'event_alerts should not be readable by the API roles, not even by the host';
+exception when insufficient_privilege then null; end $$;
+reset role;
+set role anon;
+do $$ begin
+  insert into public.event_alerts(org_id, room_id, email) values ('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000002', 'eve@example.com');
+  raise exception 'event_alerts should only be written through the API';
+exception when insufficient_privilege then null; end $$;
+reset role;

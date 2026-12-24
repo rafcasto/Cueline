@@ -1,5 +1,6 @@
 import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
+import { EventAlertForm } from "@/components/EventAlertForm";
 import { BrandScope, RoomCover, RoomMark } from "@/components/RoomBrand";
 import topicCareers from "@/images/topic-careers.webp";
 import topicCreativity from "@/images/topic-creativity.webp";
@@ -110,7 +111,8 @@ export function RoomCard({ room }: { room: PublicRoom }) {
 /**
  * One room given the full width: what the home page shows while the directory is small, so a
  * single room reads as the main event rather than as a gap in a grid. The button is the
- * nearest way in: the live session, the next event, or the room's page.
+ * nearest way in: the live session or the next event. With neither, it takes an email address
+ * for the next one, since there is nothing else here for a visitor to join.
  */
 export function RoomSpotlight({ room, next }: { room: PublicRoom; next?: PublicEvent }) {
   const live = room.session_state === "live";
@@ -143,10 +145,19 @@ export function RoomSpotlight({ room, next }: { room: PublicRoom; next?: PublicE
             </time>
           </p>
         )}
-        <div className="mt-auto pt-7">
-          <ButtonLink href={live ? `/r/${room.slug}` : next ? `/join/${next.token}` : `/explore/${room.slug}`} size="lg" variant={live ? "success" : "primary"} data-track="home_spotlight_room">
-            {live ? "Join the live session" : next ? (isEventFull(next) ? "Join the waitlist" : "Join the next event") : "Visit the room"}
-          </ButtonLink>
+        <div className="mt-auto w-full pt-7">
+          {live || next ? (
+            <ButtonLink href={live ? `/r/${room.slug}` : `/join/${next!.token}`} size="lg" variant={live ? "success" : "primary"} data-track="home_spotlight_room">
+              {live ? "Join the live session" : isEventFull(next!) ? "Join the waitlist" : "Join the next event"}
+            </ButtonLink>
+          ) : (
+            <>
+              <EventAlertForm roomId={room.id} roomName={room.name} track="home_event_alert" />
+              <Link href={`/explore/${room.slug}`} className="mt-5 inline-block text-sm font-semibold text-brand underline-offset-4 hover:text-brand-hover hover:underline" data-track="home_spotlight_room">
+                Visit the room
+              </Link>
+            </>
+          )}
         </div>
       </div>
     </article>

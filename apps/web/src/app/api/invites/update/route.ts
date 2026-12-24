@@ -1,5 +1,7 @@
+import { after } from "next/server";
 import { handler, HttpError, json, readJson, requireOrgRole, requireUser } from "@/lib/auth";
 import { loadRoomAccess } from "@/lib/billing";
+import { sendEventAlertsQuietly } from "@/lib/email/alerts";
 import { resyncInvite } from "@/lib/email/schedule";
 import { parseCapacity } from "@/lib/seats";
 import { promoteWaitlist } from "@/lib/seats-server";
@@ -55,5 +57,6 @@ export const POST = handler(async (req) => {
   if (error) throw error;
   if (patch.starts_at !== undefined && patch.starts_at !== invite.starts_at) await resyncInvite(invite.id);
   if (patch.capacity !== undefined && patch.capacity !== invite.capacity) await promoteWaitlist(admin, data as Invite, loaded.access.limits);
+  if (data.is_public) after(() => sendEventAlertsQuietly(invite.room_id));
   return json({ invite: data as Invite });
 });

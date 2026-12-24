@@ -1,5 +1,7 @@
+import { after } from "next/server";
 import { handler, HttpError, json, readJson, requireOrgRole, requireUser } from "@/lib/auth";
 import { loadRoomAccess } from "@/lib/billing";
+import { sendEventAlertsQuietly } from "@/lib/email/alerts";
 import { parseCapacity } from "@/lib/seats";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { Invite } from "@/lib/supabase/types";
@@ -10,7 +12,8 @@ type Body = { room_id: string; title?: string; description?: string | null; star
  * Create an event (an invite link) in a room. The seat count is checked against the room's
  * plan here, which is why events are created through the API rather than straight into the
  * table; left blank it means the plan's maximum. A locked room takes no new events. The room's
- * email sequence is copied by a trigger.
+ * email sequence is copied by a trigger. A listed event also emails whoever asked to hear about
+ * the room's next one (lib/email/alerts).
  */
 export const POST = handler(async (req) => {
   const { user } = await requireUser(req);
@@ -47,5 +50,6 @@ export const POST = handler(async (req) => {
     .select("*")
     .single();
   if (error) throw error;
+  if (data.is_public) after(() => sendEventAlertsQuietly(room.id));
   return json({ invite: data as Invite });
 });

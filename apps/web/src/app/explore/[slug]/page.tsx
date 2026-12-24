@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PublicShell } from "@/components/AppShell";
+import { EventAlertForm } from "@/components/EventAlertForm";
 import { EventCard, TopicChips } from "@/components/ExploreCards";
 import { BrandScope, RoomCover, RoomMark } from "@/components/RoomBrand";
-import { Badge, ButtonLink, EmptyState, Stat, cx } from "@/components/ui";
+import { Badge, ButtonLink, Stat, cx } from "@/components/ui";
 import { isDefaultCover, normalizeBranding, showsRoomName } from "@/lib/branding";
 import { formatEventTime, publicRoomBySlug } from "@/lib/explore";
 import { SHARE_IMAGE } from "@/lib/site";
@@ -77,7 +78,10 @@ export default async function PublicRoomPage({ params }: { params: Promise<{ slu
         <section className="mt-12">
           <h2 className="text-lg font-semibold text-ink">Upcoming events</h2>
           {upcoming.length === 0 ? (
-            <EmptyState className="mt-4" title="Nothing scheduled yet" description="The host has not published the next event. Check back, or look at other rooms." action={<Link href="/explore?view=rooms" className="text-sm font-medium text-brand hover:underline">Back to Explore</Link>} />
+            <div className="mt-4 rounded-xl bg-surface-raised p-6 shadow-card sm:p-8">
+              <p className="mb-5 text-base text-ink-muted">{live ? "Nothing is scheduled after this session yet." : "Nothing is scheduled yet."}</p>
+              <EventAlertForm roomId={room.id} roomName={room.name} track="room_event_alert" />
+            </div>
           ) : (
             <ul className="mt-4 grid gap-4">
               {upcoming.map((e) => (
