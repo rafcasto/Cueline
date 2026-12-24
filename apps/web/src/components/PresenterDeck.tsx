@@ -1,11 +1,13 @@
 "use client";
+import type { Track } from "livekit-client";
 import { useEffect, useState, type ReactNode } from "react";
 import { PdfPage } from "@/components/PdfPage";
+import { SharedScreen } from "@/components/SharedScreen";
 import { StageCanvas } from "@/components/StageCanvas";
 import { StageLayoutPicker } from "@/components/StageLayoutPicker";
 import { Button, Card, CardHeader, Eyebrow, Select, buttonClass } from "@/components/ui";
 import { countPages } from "@/lib/pdf";
-import { describeLayout } from "@/lib/stage-layout";
+import { describeLayout, layoutWithScreen } from "@/lib/stage-layout";
 import { publicUrl, uploadToBucket } from "@/lib/storage";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import type { Presentation, Room, StageLayout } from "@/lib/supabase/types";
@@ -26,6 +28,10 @@ type Props = {
   onLayoutChange: (layout: StageLayout) => void;
   /** The host's own camera (or a placeholder for it), placed on the stage by the layout. */
   video: ReactNode;
+  /** The screen being shared, shown in the deck's place while it lasts. */
+  screen: Track | null;
+  /** False while the stage is kept running behind another tab: the arrow keys then belong to that tab. */
+  active: boolean;
   /** When the change reaches attendees: now, or when the session starts. */
   layoutHint: string;
 };
@@ -35,7 +41,7 @@ type Props = {
  * Upload a PDF and step through it (every navigation is a slide_events row), and choose
  * where the video goes, by preset or by dragging it on the stage itself.
  */
-export function PresenterDeck({ room, presentations, onPresentationsChange, selected, onSelect, page, participantsPage, onNavigate, layout, onLayoutChange, video, layoutHint }: Props) {
+export function PresenterDeck({ room, presentations, onPresentationsChange, selected, onSelect, page, participantsPage, onNavigate, layout, onLayoutChange, video, screen, active, layoutHint }: Props) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
@@ -68,6 +74,7 @@ export function PresenterDeck({ room, presentations, onPresentationsChange, sele
   };
 
   useEffect(() => {
+    if (!active) return;
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
       if (t?.tagName === "INPUT" || t?.tagName === "TEXTAREA") return;
@@ -80,6 +87,7 @@ export function PresenterDeck({ room, presentations, onPresentationsChange, sele
     return () => window.removeEventListener("keydown", onKey);
   });
 
+  const shownLayout = layoutWithScreen(layout, !!screen);
   const url = selected ? publicUrl("presentations", selected.storage_path) : null;
 
   return (
@@ -106,8 +114,13 @@ export function PresenterDeck({ room, presentations, onPresentationsChange, sele
       />
       {msg && <p className="mt-3 text-sm text-ink-muted">{msg}</p>}
 
-      <StageCanvas layout={layout} editable onChange={onLayoutChange} slide={<PdfPage url={url} pageIndex={page} className="aspect-video" />} video={video} className="mt-6 rounded-lg border border-line" />
+      <StageCanvas layout={shownLayout} editable onChange={onLayoutChange} slide={screen ? <SharedScreen track={screen} /> : <PdfPage url={url} pageIndex={page} className="aspect-video" />} video={video} className="mt-6 rounded-lg border border-line" />
 
+      {screen && (
+        <p className="mt-4 text-sm text-ink-muted" role="status">
+          Attendees see the shared screen in place of the deck. The deck comes back when sharing stops.
+        </p>
+      )}
       <div className="mt-4 flex min-h-8 items-center justify-between gap-4">
         {selected ? (
           <>
@@ -134,7 +147,7 @@ export function PresenterDeck({ room, presentations, onPresentationsChange, sele
         </div>
         <StageLayoutPicker value={layout} onChange={onLayoutChange} className="mt-3" />
         <p className="mt-3 text-sm text-ink-muted" role="status">
-          {describeLayout(layout)}
+          {shownLayout !== layout ? "Your camera sits in the corner while a screen is shared, then fills the stage again." : describeLayout(layout)}
           {layout.mode === "custom" ? " Drag it on the stage; the handle resizes it. Arrow keys nudge, plus and minus resize." : " Drag the camera on the stage to place it yourself."}
         </p>
       </div>

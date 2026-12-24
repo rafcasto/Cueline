@@ -131,6 +131,15 @@ export function stageBoxes(layout: StageLayout): { slide: Box | null; video: Box
   }
 }
 
+/**
+ * The arrangement to draw while a host shares their screen. The screen takes the deck's place,
+ * so a talking head, which hides the deck, becomes the corner for as long as the share lasts.
+ * Nothing is saved: the host's own choice is back the moment the share ends.
+ */
+export function layoutWithScreen(layout: StageLayout, sharing: boolean): StageLayout {
+  return sharing && layout.mode === "talking_head" ? { ...layout, mode: "default" } : layout;
+}
+
 /** The box a drag starts from when the host pulls the corner thumbnail into a custom position. */
 export function toCustom(layout: StageLayout): StageLayout {
   if (layout.mode === "custom") return layout;

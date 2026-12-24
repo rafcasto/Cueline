@@ -35,7 +35,7 @@ export const POST = handler(async (req) => {
       .eq("user_id", user.id)
       .maybeSingle();
     if (!roster || !["invited", "live"].includes(roster.state)) throw new HttpError(403, "not on the stage roster");
-    const t = await mintRoomToken({ room, identity: user.id, name: "Guest", role: "presenter", ttlSeconds: 60 * 30 });
+    const t = await mintRoomToken({ room, identity: user.id, name: "Guest", role: "guest", ttlSeconds: 60 * 30 });
     return json({ mode: "webrtc", ...t });
   }
 
