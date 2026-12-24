@@ -1,6 +1,8 @@
+import { after } from "next/server";
 import { handler, HttpError, isPlatformAdmin, json, readJson, requireOrgRole, requireUser } from "@/lib/auth";
 import { defaultCoverFor, parseBranding } from "@/lib/branding";
 import { parseTopics } from "@/lib/explore";
+import { sendEventAlertsQuietly } from "@/lib/email/alerts";
 import { cancelRoomEmails } from "@/lib/email/schedule";
 import { SLUG_PATTERN, slugify, uniqueSlug } from "@/lib/rooms";
 import { supabaseAdmin } from "@/lib/supabase/admin";
@@ -125,5 +127,7 @@ export const POST = handler(async (req) => {
   if (Object.keys(patch).length === 0) return json({ room: room as Room });
   const { data, error } = await admin.from("rooms").update(patch).eq("id", room.id).select("*").single();
   if (error) throw error;
+  // Listing the room is what makes its listed events visible.
+  if (patch.is_public) after(() => sendEventAlertsQuietly(room.id));
   return json({ room: data as Room });
 });

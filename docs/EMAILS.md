@@ -55,6 +55,14 @@ A host runs any number of rooms (created on `/host`). Each room is a standing sp
 8. **Registrant opts out** (`/api/register/cancel`, from `/a/<token>/cancel` or the event page). `cancelled_at` is set, `cancelRegistrationEmails` pulls back what Resend holds for them, and `promote_waitlist()` seats the first person in line, who then goes through step 1's queueing as a seat holder (welcome, then reminders). The same promotion runs when the host raises an event's seats and when the plan grows.
 9. **Plan changes** (Stripe webhook). `applyPlanToEmails(roomId)`: a room that drops to free has every reminder still pending cancelled; a room that moves up has the reminders queued for everyone seated at an upcoming event.
 
+## Tell me when the next event is up
+
+A listed room with nothing scheduled asks visitors for an email address (its page on Explore, and the home page while it is the only room). That buys one email, on every plan, and is separate from the room's sequence: the host does not edit it, and sees how many people are waiting but not who, because the address was left for that one email.
+
+- **Asking** (`POST /api/alerts`) stores a row in `event_alerts`, one per address per room. If an event was listed in the meantime the answer is that event and nothing is stored.
+- **Sending** (`lib/email/alerts.ts`) runs after an event is created or edited, and after a room is listed, whenever the room then has a listed event with a start time ahead. It goes out at once, so later edits to the event do not reach people already emailed.
+- **Afterwards the row is deleted.** One invalid address is set aside (`failed`) without holding up the rest; an outage or rate limit leaves rows `pending` for the daily cron, up to five attempts.
+
 ## Configuration
 
 ```

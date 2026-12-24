@@ -51,6 +51,14 @@ export const resend = {
     });
     return r.id;
   },
+  /**
+   * Up to 100 emails, sent now, in one call (the rate limit counts calls). All or nothing: one
+   * invalid address fails the whole batch.
+   */
+  async sendBatch(inputs: Pick<SendInput, "to" | "subject" | "text" | "html">[]): Promise<void> {
+    const from = env("RESEND_FROM");
+    await call("POST", "/emails/batch", inputs.map((m) => ({ from, to: [m.to], subject: m.subject, text: m.text, html: m.html })));
+  },
   async reschedule(id: string, scheduledAt: string): Promise<void> {
     await call("PATCH", `/emails/${id}`, { scheduled_at: scheduledAt });
   },

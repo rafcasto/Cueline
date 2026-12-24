@@ -13,6 +13,8 @@ type Props = {
   room: Room;
   /** The plan's cap on seats per event. */
   limits: PlanLimits;
+  /** People who left an email on the public page to hear about the next listed event, when the panel loaded. */
+  alertCount: number;
   invites: Invite[];
   registrations: Registration[];
   /** Who is in the open session, to mark which registrants have actually joined. */
@@ -44,7 +46,7 @@ type Draft = { id?: string; title: string; startsAt: string; description: string
  * count, watch registrations arrive (seated, waiting, opted out), revoke it. The numbers that
  * matter sit at the top: seats taken, people waiting, people in the room.
  */
-export function InviteCard({ room, limits, invites, registrations, participants, onInvitesChange, onRegistrationsChange }: Props) {
+export function InviteCard({ room, limits, alertCount, invites, registrations, participants, onInvitesChange, onRegistrationsChange }: Props) {
   const sb = supabaseBrowser();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
@@ -58,6 +60,11 @@ export function InviteCard({ room, limits, invites, registrations, participants,
   );
 
   const active = invites.filter((i) => !i.revoked_at);
+  // They are emailed as soon as an event is listed, so once one is there is nobody left to mention.
+  const [loadedAt] = useState(() => Date.now());
+  const listed = room.is_public && active.some((i) => i.is_public && i.starts_at && new Date(i.starts_at).getTime() > loadedAt);
+  const askers = listed ? 0 : alertCount;
+  const people = askers === 1 ? "1 person" : `${askers} people`;
   const revokedCount = invites.length - active.length;
 
   const refresh = useCallback(async () => {
@@ -137,6 +144,12 @@ export function InviteCard({ room, limits, invites, registrations, participants,
         {error && (
           <Alert tone="danger" className="mt-4">
             {error}
+          </Alert>
+        )}
+
+        {askers > 0 && (
+          <Alert tone="brand" className="mt-4" title={`${people} asked to hear about your next event`}>
+            {draft ? "They are emailed once, as soon as you save it with a start time and List on Explore ticked, so check the details first." : "List one on Explore and we email them the link to register."}
           </Alert>
         )}
 
