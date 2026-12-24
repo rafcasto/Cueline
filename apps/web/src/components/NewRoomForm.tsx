@@ -20,12 +20,12 @@ export type RoomOrg = { id: string; name: string; rooms: number; canCreateFree: 
  * organisation's first room is free; after that a room is bought on Starter or Pro from the billing page, and a
  * free room must be upgraded before another can be added.
  */
-export function NewRoomForm({ orgs, autoOpen }: { orgs: RoomOrg[]; autoOpen?: boolean }) {
+export function NewRoomForm({ orgs, autoOpen, initialTopics = [] }: { orgs: RoomOrg[]; autoOpen?: boolean; /** Chosen before sign-up, on the host page. */ initialTopics?: string[] }) {
   const router = useRouter();
   const free = orgs.filter((o) => o.canCreateFree);
   const [open, setOpen] = useState(!!autoOpen && free.length > 0);
   const [name, setName] = useState("");
-  const [topics, setTopics] = useState<string[]>([]);
+  const [topics, setTopics] = useState<string[]>(initialTopics);
   const [cover, setCover] = useState(DEFAULT_COVERS[0].url);
   const [orgId, setOrgId] = useState(free[0]?.id ?? "");
   const [busy, setBusy] = useState(false);

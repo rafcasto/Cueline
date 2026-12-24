@@ -4,15 +4,22 @@ import { PublicShell } from "@/components/AppShell";
 import { EventCard, TopicChips } from "@/components/ExploreCards";
 import { BrandScope, RoomCover, RoomMark } from "@/components/RoomBrand";
 import { Badge, ButtonLink, EmptyState, Stat, cx } from "@/components/ui";
-import { showsRoomName } from "@/lib/branding";
+import { isDefaultCover, normalizeBranding, showsRoomName } from "@/lib/branding";
 import { formatEventTime, publicRoomBySlug } from "@/lib/explore";
+import { SHARE_IMAGE } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const found = await publicRoomBySlug(slug);
-  return { title: found ? `${found.room.name} · Tertulia` : "Room" };
+  if (!found) return { title: "Room" };
+  const { room } = found;
+  const description = room.description ?? `${room.name} is a room on Tertulia. See what is coming up and join live from any browser.`;
+  // An uploaded cover travels with the link; our default photographs give way to the site's share picture.
+  const cover = normalizeBranding(room.branding).cover_url;
+  const images = [cover && !isDefaultCover(cover) ? { url: cover } : SHARE_IMAGE];
+  return { title: room.name, description, openGraph: { siteName: "Tertulia", type: "website", title: room.name, description, images } };
 }
 
 /**
@@ -30,7 +37,7 @@ export default async function PublicRoomPage({ params }: { params: Promise<{ slu
     <PublicShell>
       <BrandScope branding={room.branding}>
         <nav className="pt-4 text-sm text-ink-muted" aria-label="Breadcrumb">
-          <Link href="/explore" className="hover:text-ink">
+          <Link href="/explore?view=rooms" className="hover:text-ink">
             Explore
           </Link>{" "}
           <span aria-hidden>/</span> <span className="text-ink">{room.name}</span>
@@ -70,7 +77,7 @@ export default async function PublicRoomPage({ params }: { params: Promise<{ slu
         <section className="mt-12">
           <h2 className="text-lg font-semibold text-ink">Upcoming events</h2>
           {upcoming.length === 0 ? (
-            <EmptyState className="mt-4" title="Nothing scheduled yet" description="The host has not published the next event. Check back, or look at other rooms." action={<Link href="/explore" className="text-sm font-medium text-brand hover:underline">Back to Explore</Link>} />
+            <EmptyState className="mt-4" title="Nothing scheduled yet" description="The host has not published the next event. Check back, or look at other rooms." action={<Link href="/explore?view=rooms" className="text-sm font-medium text-brand hover:underline">Back to Explore</Link>} />
           ) : (
             <ul className="mt-4 grid gap-4">
               {upcoming.map((e) => (

@@ -66,6 +66,8 @@ Heart `#E8473B` · Happy `#F2B233` · Angry `#B3261E` · Clap or fire `#D9643A` 
 
 ## Website
 
-Two landing pages. The home page (`/`) serves attendees, since most visitors arrive from event links: hero with topic search, happening soon, browse by topic, featured rooms, how it works, an espresso band for hosts, the footer. The "Host an event" button leads to `/for-hosts`, which does the selling: hook, three pains, how it works, features, demo video and testimonials (hidden until real ones exist), pricing with the founding-host card, FAQ, final call to action.
+Two landing pages, both opening on people in warm light rather than on a product screenshot. The home page (`/`) is about the rooms and who is in them: hero with a search, the rooms (one listed room gets the full width, several a grid), the topics nobody hosts yet, happening soon (only when there is an event), browse by topic (from four rooms), how it works beside the room itself, an espresso band for hosts, the footer. An empty section is left out rather than shown empty.
+
+The "Host an event" button leads to `/for-hosts`, whose one job is sign-up: the hook with "What do you want to talk about?" (each topic goes to `/signup?topic=` and is already chosen in the new-room form), what changes, three steps, features, the Pro insights, demo video and testimonials (hidden until real ones exist), pricing with the founding-host card, FAQ, final call to action. Every button to the free plan says "Open your free room". What needs a paid plan says so.
 
 Breakpoints: mobile under 640 px (single column; event cards scroll horizontally), tablet 640–1024 px (two columns), desktop above 1024 px. Max content width 1152 px, centred.

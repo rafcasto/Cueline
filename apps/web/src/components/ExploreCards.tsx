@@ -107,6 +107,52 @@ export function RoomCard({ room }: { room: PublicRoom }) {
   );
 }
 
+/**
+ * One room given the full width: what the home page shows while the directory is small, so a
+ * single room reads as the main event rather than as a gap in a grid. The button is the
+ * nearest way in: the live session, the next event, or the room's page.
+ */
+export function RoomSpotlight({ room, next }: { room: PublicRoom; next?: PublicEvent }) {
+  const live = room.session_state === "live";
+  const when = next && formatEventTime(next.starts_at, next.timezone);
+  return (
+    <article className="grid overflow-hidden rounded-xl bg-surface-raised shadow-float md:grid-cols-[1.1fr_0.9fr]">
+      <BrandScope branding={room.branding}>
+        <RoomCover branding={room.branding} name={room.name} className="h-56 md:h-full md:min-h-88" />
+      </BrandScope>
+      <div className="flex flex-col items-start p-6 sm:p-10">
+        {live && (
+          <Badge tone="live" dot>
+            LIVE now
+          </Badge>
+        )}
+        <h3 className={cx("max-w-full text-3xl leading-tight tracking-tight text-ink [overflow-wrap:anywhere]", live && "mt-3")}>
+          <Link href={`/explore/${room.slug}`} className="hover:underline">
+            {room.name}
+          </Link>
+        </h3>
+        {room.people > 0 && <p className="mt-2 text-base font-semibold text-ink">{room.people === 1 ? "1 member" : `${room.people} members`}</p>}
+        {room.description && <p className="mt-3 line-clamp-4 text-base leading-relaxed text-ink-muted">{room.description}</p>}
+        {room.topics.length > 0 && <TopicChips topics={room.topics} base="/explore?view=rooms" className="mt-5" />}
+        {next && when && (
+          <p className="mt-6 text-sm text-ink-muted">
+            Next: <span className="font-semibold text-ink">{next.title}</span>
+            <br />
+            <time dateTime={next.starts_at}>
+              {when.day} · {when.time}
+            </time>
+          </p>
+        )}
+        <div className="mt-auto pt-7">
+          <ButtonLink href={live ? `/r/${room.slug}` : next ? `/join/${next.token}` : `/explore/${room.slug}`} size="lg" variant={live ? "success" : "primary"} data-track="home_spotlight_room">
+            {live ? "Join the live session" : next ? (isEventFull(next) ? "Join the waitlist" : "Join the next event") : "Visit the room"}
+          </ButtonLink>
+        </div>
+      </div>
+    </article>
+  );
+}
+
 /** Public (teal outline) or Private (grey with a lock). Only public rooms are listed today. */
 export function RoomVisibility({ priv }: { priv?: boolean }) {
   return priv ? (

@@ -44,6 +44,9 @@ export const TOPIC_SUGGESTIONS: readonly string[] = [
   "pets",
 ];
 
+/** The few offered to a would-be host before sign-up: broad enough that most people find theirs. */
+export const HOST_TOPICS: readonly string[] = ["ai", "design", "startups", "writing", "wellbeing", "languages", "marketing", "career", "music", "parenting"];
+
 export function normalizeTopic(raw: string): string {
   return raw.trim().toLowerCase().replace(/\s+/g, " ");
 }
@@ -61,4 +64,27 @@ export function parseTopics(raw: unknown): { topics: string[] } | { error: strin
   }
   if (topics.length > MAX_TOPICS) return { error: `Up to ${MAX_TOPICS} topics.` };
   return { topics };
+}
+
+/** One topic from a URL, normalised; null for anything missing, repeated or malformed. */
+export function topicParam(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const t = normalizeTopic(raw);
+  return TOPIC_PATTERN.test(t) ? t : null;
+}
+
+/** The sign-up door for someone who already said what they want to talk about. */
+export function signupHref(topic: string): string {
+  return `/signup?topic=${encodeURIComponent(topic)}`;
+}
+
+/** Where that sign-up lands: the new-room form with the topic already chosen. */
+export function firstRoomHref(topic: string | null): string {
+  return topic ? `/host?topic=${encodeURIComponent(topic)}` : "/host";
+}
+
+/** Suggested topics that no listed room carries yet: the invitations on the home page. */
+export function openTopics(taken: readonly string[], limit: number): string[] {
+  const used = new Set(taken.map(normalizeTopic));
+  return HOST_TOPICS.filter((t) => !used.has(t)).slice(0, limit);
 }

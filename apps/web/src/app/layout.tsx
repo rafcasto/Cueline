@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Fraunces, Inter } from "next/font/google";
 import { Analytics } from "@/components/Analytics";
 import { NavigationProgress } from "@/components/NavigationProgress";
+import { SHARE_IMAGE } from "@/lib/site";
+import { publicEnv } from "@/lib/env";
 import "./globals.css";
 
 /*
@@ -13,8 +15,11 @@ const heading = Fraunces({ subsets: ["latin"], axes: ["opsz", "SOFT"], variable:
 const body = Inter({ subsets: ["latin"], weight: ["400", "600"], variable: "--font-body", display: "swap" });
 
 export const metadata: Metadata = {
-  title: { default: "Tertulia", template: "%s · Tertulia" },
+  metadataBase: new URL(publicEnv.appUrl),
+  title: { default: "Tertulia: join live conversations that matter", template: "%s · Tertulia" },
   description: "Join live conversations that matter. Find a room, meet people who care about the same things, and join the next live session from any browser.",
+  openGraph: { siteName: "Tertulia", type: "website", images: [SHARE_IMAGE] },
+  twitter: { card: "summary_large_image" },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
