@@ -7,6 +7,7 @@ import {
   VIDEO_MIN_W,
   clampVideoBox,
   describeLayout,
+  layoutWithScreen,
   normalizeStageLayout,
   nudgeVideoBox,
   parseStageLayout,
@@ -15,6 +16,19 @@ import {
   toCustom,
   withShape,
 } from "./stage-layout";
+
+describe("layoutWithScreen", () => {
+  it("moves a talking head to the corner while a screen is shared, keeping the shape", () => {
+    expect(layoutWithScreen({ mode: "talking_head", shape: "circle" }, true)).toEqual({ mode: "default", shape: "circle" });
+    expect(stageBoxes(layoutWithScreen({ mode: "talking_head" }, true)).slide).not.toBeNull();
+  });
+  it("leaves every other arrangement, and everything when nothing is shared, as the host set it", () => {
+    const custom = { mode: "custom" as const, video: { x: 5, y: 5, w: 30 } };
+    expect(layoutWithScreen(custom, true)).toBe(custom);
+    expect(layoutWithScreen({ mode: "split" }, true)).toEqual({ mode: "split" });
+    expect(layoutWithScreen({ mode: "talking_head" }, false)).toEqual({ mode: "talking_head" });
+  });
+});
 
 describe("normalizeStageLayout", () => {
   it("falls back to the corner for the migration default, a missing row and an unknown mode", () => {

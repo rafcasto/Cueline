@@ -1,13 +1,15 @@
 "use client";
+import type { Track } from "livekit-client";
 import { useEffect, useRef, useState } from "react";
 import { ActivityOverlay } from "@/components/ActivityOverlay";
 import { LiveViewer, type Transport } from "@/components/LiveViewer";
 import { PdfPage } from "@/components/PdfPage";
 import { BrandScope } from "@/components/RoomBrand";
+import { SharedScreen } from "@/components/SharedScreen";
 import { StageCanvas } from "@/components/StageCanvas";
 import { useSession } from "@/hooks/useSession";
 import { currentRun } from "@/lib/session-state";
-import { normalizeStageLayout } from "@/lib/stage-layout";
+import { layoutWithScreen, normalizeStageLayout } from "@/lib/stage-layout";
 import { publicUrl } from "@/lib/storage";
 import { ensureViewerIdentity, supabaseBrowser } from "@/lib/supabase/browser";
 import type { Presentation, Room, Session } from "@/lib/supabase/types";
@@ -29,6 +31,8 @@ export function RecorderStage({ room, session: initialSession, presentation: ini
   const [userId, setUserId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [transport, setTransport] = useState<Transport>("connecting");
+  // A host's shared screen takes the deck's place for as long as it is on.
+  const [screen, setScreen] = useState<Track | null>(null);
   const { state } = useSession(initialSession.id, { userId, roomId: room.id, enabled: !!userId });
   const session = state.session ?? initialSession;
 
@@ -81,9 +85,9 @@ export function RecorderStage({ room, session: initialSession, presentation: ini
         <p className="p-6 text-center text-sm text-cream/80">{error}</p>
       ) : (
         <StageCanvas
-          layout={normalizeStageLayout(session.layout)}
-          slide={<PdfPage url={pdfUrl} pageIndex={pageIndex} className="aspect-video" />}
-          video={<LiveViewer sessionId={session.id} ready={!!userId} hlsUrl={null} recorder={{ key: recordKey }} onTransport={setTransport} className="h-full w-full" />}
+          layout={layoutWithScreen(normalizeStageLayout(session.layout), !!screen)}
+          slide={screen ? <SharedScreen track={screen} /> : <PdfPage url={pdfUrl} pageIndex={pageIndex} className="aspect-video" />}
+          video={<LiveViewer sessionId={session.id} ready={!!userId} hlsUrl={null} recorder={{ key: recordKey }} onTransport={setTransport} onScreen={setScreen} className="h-full w-full" />}
           className="max-h-screen w-full"
         >
           {run && activity && (

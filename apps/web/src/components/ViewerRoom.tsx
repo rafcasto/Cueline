@@ -1,4 +1,5 @@
 "use client";
+import type { Track } from "livekit-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityOverlay } from "@/components/ActivityOverlay";
 import { Chat } from "@/components/Chat";
@@ -9,6 +10,7 @@ import { Questions } from "@/components/Questions";
 import { ReactionBar } from "@/components/ReactionBar";
 import { BrandScope, RoomMark } from "@/components/RoomBrand";
 import { RoomStage } from "@/components/RoomStage";
+import { SharedScreen } from "@/components/SharedScreen";
 import { StageCanvas } from "@/components/StageCanvas";
 import { WaitingRoom } from "@/components/WaitingRoom";
 import { Alert, Badge, Button, Tabs, cx } from "@/components/ui";
@@ -16,7 +18,7 @@ import { useSession } from "@/hooks/useSession";
 import { api } from "@/lib/api";
 import { showsRoomName } from "@/lib/branding";
 import { chatMessages, currentRun } from "@/lib/session-state";
-import { normalizeStageLayout } from "@/lib/stage-layout";
+import { layoutWithScreen, normalizeStageLayout } from "@/lib/stage-layout";
 import { publicUrl } from "@/lib/storage";
 import { ensureViewerIdentity, supabaseBrowser } from "@/lib/supabase/browser";
 import type { Presentation, ReactionKind, Room, Session } from "@/lib/supabase/types";
@@ -74,6 +76,8 @@ export function ViewerRoom({ room, session: initialSession, presentation: initia
   // Once the viewer has fallen back to HLS the stream carries the whole stage (the egress films
   // the attendee view), so the page shows it edge to edge instead of inside the camera region.
   const [transport, setTransport] = useState<Transport>("connecting");
+  // A host's shared screen takes the deck's place for as long as it is on.
+  const [screen, setScreen] = useState<Track | null>(null);
   const [handUp, setHandUp] = useState(false);
   const [panel, setPanel] = useState<"chat" | "qa">("chat");
 
@@ -219,13 +223,13 @@ export function ViewerRoom({ room, session: initialSession, presentation: initia
             </div>
           ) : (
             <StageCanvas
-              layout={normalizeStageLayout(session.layout)}
-              slide={<PdfPage url={pdfUrl} pageIndex={pageIndex} className="aspect-video" />}
+              layout={layoutWithScreen(normalizeStageLayout(session.layout), !!screen)}
+              slide={screen ? <SharedScreen track={screen} /> : <PdfPage url={pdfUrl} pageIndex={pageIndex} className="aspect-video" />}
               video={
                 myRoster === "live" && stage ? (
-                  <RoomStage connection={stage} publish onDisconnected={() => setStage(null)} />
+                  <RoomStage connection={stage} publish onDisconnected={() => setStage(null)} onScreen={setScreen} />
                 ) : (
-                  <LiveViewer sessionId={session.id} ready={!!userId} hlsUrl={session.hls_url} onLatency={(ms) => (latency.current = ms)} onTransport={setTransport} className="h-full w-full" />
+                  <LiveViewer sessionId={session.id} ready={!!userId} hlsUrl={session.hls_url} onLatency={(ms) => (latency.current = ms)} onTransport={setTransport} onScreen={setScreen} className="h-full w-full" />
                 )
               }
               className="rounded-xl border border-line shadow-float"

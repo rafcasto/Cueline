@@ -15,6 +15,7 @@ import {
   S3Upload,
   SegmentedFileOutput,
   SegmentedFileProtocol,
+  TrackSource,
 } from "livekit-server-sdk";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { env, publicEnv } from "@/lib/env";
@@ -42,7 +43,7 @@ function s3Output() {
   });
 }
 
-export type TokenRole = "presenter" | "viewer" | "recorder";
+export type TokenRole = "presenter" | "guest" | "viewer" | "recorder";
 
 /**
  * LiveKit creates a room when the first participant connects. Going live starts egress
@@ -55,19 +56,24 @@ export async function ensureRoom(room: string, maxParticipants?: number) {
   await roomService().createRoom({ name: room, emptyTimeout: 60 * 60 * 4, departureTimeout: 60 * 10, ...(maxParticipants ? { maxParticipants } : {}) });
 }
 
-/** Publish token for presenters and promoted participants; subscribe-only for the audience. Short TTL, re-minted on demand. */
+/**
+ * Publish token for presenters and promoted participants; subscribe-only for the audience. Short
+ * TTL, re-minted on demand. Sharing a screen is the host's alone: a guest's token names the
+ * camera and the microphone, so LiveKit refuses a screen from them whatever their client sends.
+ */
 export async function mintRoomToken(opts: { room: string; identity: string; name?: string; role: TokenRole; ttlSeconds?: number }) {
   const at = new AccessToken(env("LIVEKIT_API_KEY"), env("LIVEKIT_API_SECRET"), {
     identity: opts.identity,
     name: opts.name,
     ttl: opts.ttlSeconds ?? 60 * 60 * 3,
   });
-  const publish = opts.role === "presenter";
+  const publish = opts.role === "presenter" || opts.role === "guest";
   at.addGrant({
     room: opts.room,
     roomJoin: true,
     canPublish: publish,
     canPublishData: publish,
+    ...(opts.role === "guest" ? { canPublishSources: [TrackSource.CAMERA, TrackSource.MICROPHONE] } : {}),
     canSubscribe: true,
     // The audience (and the recorder) is hidden: not listed to presenters, and a join does not
     // fan a participant update out to every other participant in the room.

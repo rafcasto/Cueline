@@ -1,5 +1,5 @@
 "use client";
-import { DisconnectReason } from "livekit-client";
+import { DisconnectReason, LocalTrack, type Room as VideoRoom, type Track } from "livekit-client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityLibrary } from "@/components/ActivityLibrary";
 import { AppShell } from "@/components/AppShell";
@@ -52,7 +52,7 @@ type Tab = "live" | "event" | "insights" | "emails" | "recordings" | "waiting" |
  * Host panel for one room: share the invite link and watch registrations, edit the room's
  * email sequence (inherited by every event), open the room (waiting room), go live, navigate
  * the deck, place the camera on the stage (corner, talking head, side by side, or dragged
- * anywhere), activate activities with timers and reveal results, run the hand-raise queue
+ * anywhere), share a screen in the deck's place, activate activities with timers and reveal results, run the hand-raise queue
  * with promote-to-stage, moderate Q&A, read the insights (registered against attended, and the
  * audience scored for intent and fit), edit the waiting room, and rename or delete the room.
  */
@@ -71,6 +71,9 @@ export function HostPanel({ room: initialRoom, initialSession, recordings: initi
   );
   const [page, setPage] = useState(0);
   const [stage, setStage] = useState<{ url: string; token: string } | null>(null);
+  // The connected video room (what the screen is published to) and the screen on the stage, this host's or a co-host's.
+  const [videoRoom, setVideoRoom] = useState<VideoRoom | null>(null);
+  const [screen, setScreen] = useState<Track | null>(null);
   // The layout with no session open (the room's remembered one), and the host's own change shown at once
   // while the write is in flight: it is keyed to the session layout it replaces, so the broadcast of the
   // same write (or of another tab's) takes over the moment it lands.
@@ -168,6 +171,36 @@ export function HostPanel({ room: initialRoom, initialSession, recordings: initi
   const joinStage = () =>
     run(async () => {
       if (live) setStage(await api<{ url: string; token: string }>("/api/token", { session_id: live.id, role: "presenter" }));
+    });
+
+  const sharing = screen instanceof LocalTrack;
+  /**
+   * Share a tab, a window or the whole screen in the deck's place, or stop. This tab is left out
+   * of the browser's picker (the stage would film itself), and the track is hinted as detail so
+   * text stays sharp when bandwidth is short. A tab's sound goes out unprocessed.
+   */
+  const toggleScreen = () =>
+    run(async () => {
+      if (!videoRoom) return;
+      if (sharing) {
+        await videoRoom.localParticipant.setScreenShareEnabled(false);
+        return;
+      }
+      if (!navigator.mediaDevices?.getDisplayMedia) throw new Error("This browser cannot share a screen. Host from a computer, in Chrome, Edge, Safari or Firefox.");
+      try {
+        await videoRoom.localParticipant.setScreenShareEnabled(true, {
+          audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+          contentHint: "detail",
+          selfBrowserSurface: "exclude",
+          surfaceSwitching: "include",
+        });
+      } catch (err) {
+        const e = err as Error;
+        // Closing the picker is a choice, not a failure; the operating system refusing the browser is one the host has to fix.
+        if (e.name === "NotAllowedError" && !/system/i.test(e.message)) return;
+        if (e.name === "NotAllowedError") throw new Error("Your computer is blocking screen recording for this browser. Allow it in the system's privacy settings, restart the browser, then share again.");
+        throw new Error(`Could not share your screen: ${e.message}`);
+      }
     });
 
   /** Where the camera sits: attendees follow through the session row; the room remembers it for the next session. */
@@ -314,6 +347,11 @@ export function HostPanel({ room: initialRoom, initialSession, recordings: initi
               Join with camera
             </Button>
           )}
+          {live && videoRoom && (
+            <Button onClick={() => void toggleScreen()} disabled={busy || (!!screen && !sharing)} variant="secondary">
+              {sharing ? "Stop sharing" : screen ? "Co-host is sharing" : "Share screen"}
+            </Button>
+          )}
           {live && (
             <Button onClick={() => void end()} disabled={busy} variant="danger">
               End session
@@ -341,7 +379,7 @@ export function HostPanel({ room: initialRoom, initialSession, recordings: initi
       )}
 
       <div className="mt-6">
-        {tab === "waiting" ? (
+        {tab === "live" ? null : tab === "waiting" ? (
           <WaitingRoomEditor room={room} onSaved={(waiting_room) => setRoom({ ...room, waiting_room })} />
         ) : tab === "settings" ? (
           <RoomSettings room={room} hasOpenSession={!!live} onSaved={setRoom} />
@@ -355,10 +393,12 @@ export function HostPanel({ room: initialRoom, initialSession, recordings: initi
           )
         ) : tab === "emails" ? (
           <EmailSequence room={room} limits={limits} invites={activeInvites} registrations={registrations} />
-        ) : tab === "recordings" ? (
-          <RecordingsList recordings={recordings} limits={limits} roomId={room.id} live={live?.state === "live" && !!live.recording_url} />
         ) : (
-          <div className="grid gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(340px,2fr)]">
+          <RecordingsList recordings={recordings} limits={limits} roomId={room.id} live={live?.state === "live" && !!live.recording_url} />
+        )}
+        {/* The stage holds the video connection, so once the host has joined it stays mounted, hidden, behind the other tabs: unmounting it would take their camera and shared screen off air. */}
+        {(tab === "live" || stage) && (
+          <div className={tab === "live" ? "grid gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(340px,2fr)]" : "hidden"}>
             <section className="space-y-6">
               <PresenterDeck
                 room={room}
@@ -372,12 +412,16 @@ export function HostPanel({ room: initialRoom, initialSession, recordings: initi
                 layout={layout}
                 onLayoutChange={(l) => void changeLayout(l)}
                 layoutHint={live ? "Attendees follow at once." : "Applies when you open the room."}
+                screen={screen}
+                active={tab === "live"}
                 video={
                   stage ? (
                     <RoomStage
                       connection={stage}
                       publish
                       onError={setMsg}
+                      onScreen={setScreen}
+                      onRoom={setVideoRoom}
                       onDisconnected={(reason) => {
                         setStage(null);
                         if (reason === DisconnectReason.DUPLICATE_IDENTITY) setMsg("Your camera was disconnected because this account joined the room from another tab or device. Close it, then click \"Join with camera\" again.");
@@ -393,7 +437,7 @@ export function HostPanel({ room: initialRoom, initialSession, recordings: initi
               <ActivityLibrary roomId={room.id} orgId={room.org_id} activities={activities} onChange={setActivities} onActivate={live?.state === "live" ? activate : undefined} activeId={visibleRun?.activity_id ?? null} />
             </section>
 
-            <aside className="space-y-6">
+            {tab === "live" && <aside className="space-y-6">
               {!live && (
                 <Alert tone="brand" title="The room is closed">
                   Open the waiting room when you are ready to let registrants in; go live when you start presenting.
@@ -469,7 +513,7 @@ export function HostPanel({ room: initialRoom, initialSession, recordings: initi
               </Card>
               {live && <Chat host state={state} userId={userId} enabled={room.chat_enabled} onSend={sendChat} onHide={hideChat} />}
               {live && <Questions host state={state} userId={userId} onAsk={async () => undefined} onUpvote={async () => undefined} onApprove={approve} onAnswered={answered} />}
-            </aside>
+            </aside>}
           </div>
         )}
       </div>

@@ -1,8 +1,9 @@
 "use client";
-import { DisconnectReason, RemoteTrack, Room, RoomEvent, type RemoteParticipant, type RemoteTrackPublication } from "livekit-client";
+import { DisconnectReason, RemoteTrack, Room, RoomEvent, type RemoteParticipant, type RemoteTrackPublication, type Track } from "livekit-client";
 import { useEffect, useRef, useState } from "react";
 import { HlsPlayer } from "@/components/HlsPlayer";
 import { TrackView } from "@/components/RoomStage";
+import { isScreen, useReportScreen } from "@/components/SharedScreen";
 import { Spinner, cx } from "@/components/ui";
 import { api } from "@/lib/api";
 
@@ -16,6 +17,8 @@ type Props = {
   onLatency?: (ms: number) => void;
   /** Called when the transport changes, so the page can swap the stage for the full HLS picture. */
   onTransport?: (t: Transport) => void;
+  /** The screen a host is sharing, for the page to put where the deck goes; null when there is none. Pass a stable function. */
+  onScreen?: (track: Track | null) => void;
   /**
    * The egress browser filming the stage: it proves itself with the session's record key, takes
    * no seat, and never falls back to HLS (the HLS stream is its own output), so it keeps retrying
@@ -40,7 +43,7 @@ const RETRY_MS = 3000;
  * server-side; the client rejoins as a subscriber, which is why a disconnect retries
  * before it falls back.
  */
-export function LiveViewer({ sessionId, ready, hlsUrl, onLatency, onTransport, recorder, className }: Props) {
+export function LiveViewer({ sessionId, ready, hlsUrl, onLatency, onTransport, onScreen, recorder, className }: Props) {
   const [transport, setTransport] = useState<Transport>("connecting");
   const transportRef = useRef(onTransport);
   useEffect(() => {
@@ -89,7 +92,7 @@ export function LiveViewer({ sessionId, ready, hlsUrl, onLatency, onTransport, r
           setTransport("hls");
           return;
         }
-        const r = new Room({ adaptiveStream: true, dynacast: true });
+        const r = new Room({ adaptiveStream: { pixelDensity: "screen" }, dynacast: true });
         roomRef.current = r;
         r.on(RoomEvent.TrackSubscribed, (track: RemoteTrack, _pub: RemoteTrackPublication, p: RemoteParticipant) =>
           setTracks((m) => new Map(m).set(key(p, track), track)),
@@ -137,9 +140,12 @@ export function LiveViewer({ sessionId, ready, hlsUrl, onLatency, onTransport, r
     };
   }, [sessionId, ready, recorder?.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const all = [...tracks.entries()];
+  useReportScreen(all.find(([, t]) => isScreen(t))?.[1] ?? null, onScreen);
+
   if (transport === "hls") return <HlsPlayer src={hlsUrl} onLatency={onLatency} className={className} />;
 
-  const list = [...tracks.entries()];
+  const list = all.filter(([, t]) => !isScreen(t));
   const videos = list.filter(([, t]) => t.kind === "video").length;
   return (
     <div className={cx("relative overflow-hidden bg-black", className)}>
